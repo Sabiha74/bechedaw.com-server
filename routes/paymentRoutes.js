@@ -1,0 +1,2 @@
+import {Router} from "express"; import {requireAuth,requireRole} from "../middleware/authMiddleware.js"; import * as c from "../controllers/paymentController.js";
+const r=Router(); r.post("/checkout",requireAuth,c.createCheckout); r.post("/verify",requireAuth,c.verifyPayment); r.get("/status/:orderId",requireAuth,c.paymentStatus); r.get("/admin/transactions",requireAuth,requireRole("admin"),c.adminTransactions); export default r;
