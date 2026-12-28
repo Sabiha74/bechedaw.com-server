@@ -1,0 +1,2 @@
+import {Router} from "express"; import {requireAuth,requireRole,optionalAuth} from "../middleware/authMiddleware.js"; import * as c from "../controllers/categoryController.js";
+const r=Router(); r.get("/",optionalAuth,c.listCats); r.post("/",requireAuth,requireRole("admin"),c.createCat); r.patch("/:id",requireAuth,requireRole("admin"),c.updateCat); r.delete("/:id",requireAuth,requireRole("admin"),c.deleteCat); export default r;
