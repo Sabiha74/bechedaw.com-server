@@ -40,13 +40,11 @@ const envOrigins = (process.env.CLIENT_URL || "")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-export const PRODUCTION_FRONTEND_URL =
-  "https://pizza-hub-client-gamma.vercel.app";
+export const PRODUCTION_FRONTEND_URL = envOrigins[0] || "http://localhost:3000";
 
 export const trustedOrigins = [
   ...new Set([
     ...envOrigins,
-    PRODUCTION_FRONTEND_URL,
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ]),
@@ -65,67 +63,33 @@ export const auth = betterAuth({
     client,
   }),
 
-  emailAndPassword: {
-    enabled: true,
-  },
+  emailAndPassword: { enabled: true, minPasswordLength: 6, maxPasswordLength: 128 },
 
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    },
-  },
+  ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? {
+    socialProviders: { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET } },
+  } : {}),
 
   user: {
     additionalFields: {
-      role: {
-        type: ["customer", "vendor", "admin"],
-        required: false,
-        defaultValue: "customer",
-        input: true,
-      },
-      isBlocked: {
-        type: "boolean",
-        required: false,
-        defaultValue: false,
-        input: false,
-      },
-      businessName: {
-        type: "string",
-        required: false,
-        input: true,
-      },
-      subscriptionPlan: {
-        type: ["free", "premium"],
-        required: false,
-        defaultValue: "free",
-        input: false,
-      },
-      subscriptionExpiresAt: {
-        type: "date",
-        required: false,
-        input: false,
-      },
+      role: { type: ["user", "seller", "admin"], required: false, defaultValue: "user", input: true },
+      sellerStatus: { type: ["none", "pending", "approved", "rejected"], required: false, defaultValue: "none", input: false },
+      isBanned: { type: "boolean", required: false, defaultValue: false, input: false },
+      isBlocked: { type: "boolean", required: false, defaultValue: false, input: false },
+      businessName: { type: "string", required: false, input: true },
+      businessDescription: { type: "string", required: false, input: true },
+      phone: { type: "string", required: false, input: true },
+      address: { type: "string", required: false, input: true },
     },
   },
 
   databaseHooks: {
     user: {
       create: {
-        // Never trust a client-supplied role: public signup may only ever
-        // produce a customer or a vendor. Admin is promoted manually in MongoDB.
         before: async (user) => {
-          const requested = user.role === "vendor" ? "vendor" : "customer";
-          return {
-            data: {
-              ...user,
-              role: requested,
-              isBlocked: false,
-              subscriptionPlan: "free",
-              subscriptionExpiresAt: null,
-              businessName: requested === "vendor" ? user.businessName || null : null,
-            },
-          };
+          const requested = user.role === "seller" ? "seller" : "user";
+          return { data: { ...user, role: requested, sellerStatus: requested === "seller" ? "pending" : "none",
+            isBanned: false, isBlocked: false, wishlist: [],
+            businessName: requested === "seller" ? user.businessName || null : (user.businessName || null) } };
         },
       },
     },
