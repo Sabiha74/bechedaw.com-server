@@ -1,117 +1,30 @@
-import "dotenv/config";
-import mongoose from "mongoose";
-import MenuItem from "../models/MenuItem.js";
-import User from "../models/User.js";
-
-/**
- * Seeds a demo vendor + approved menu items so the homepage/menu have real
- * content. Run with: npm run seed   (idempotent: demo items are refreshed)
- * The demo vendor is a display record; sign up as a real vendor in the app
- * to manage items through the dashboard.
- */
-
-const DEMO_VENDOR = {
-  name: "Demo Slice House",
-  email: "demo-vendor@pizzahub.local",
-  businessName: "Demo Slice House",
-  role: "vendor",
-  subscriptionPlan: "premium",
-  subscriptionExpiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-};
-
-const ITEMS = [
-  {
-    itemName: "Classic Pepperoni",
-    category: "Classic Pizzas",
-    description: "Hand-stretched dough, rich tomato sauce, mozzarella and crispy pepperoni cups.",
-    price: 14.99,
-    location: "Downtown",
-    images: ["https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=80"],
-  },
-  {
-    itemName: "Margherita Fresca",
-    category: "Vegetarian Pizzas",
-    description: "San Marzano tomatoes, fresh mozzarella, basil and a drizzle of olive oil.",
-    price: 12.49,
-    location: "Riverside",
-    images: ["https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=900&q=80"],
-  },
-  {
-    itemName: "Meat Lovers Feast",
-    category: "Meat Lovers",
-    description: "Pepperoni, sausage, bacon and ham over a double layer of mozzarella.",
-    price: 18.99,
-    location: "Downtown",
-    images: ["https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=900&q=80"],
-  },
-  {
-    itemName: "Truffle Funghi Gourmet",
-    category: "Specialty / Gourmet Pizzas",
-    description: "Wild mushrooms, truffle cream, taleggio and thyme on a wood-fired base.",
-    price: 21.5,
-    location: "Old Town",
-    images: ["https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?auto=format&fit=crop&w=900&q=80"],
-  },
-  {
-    itemName: "Garden Veggie Supreme",
-    category: "Vegetarian Pizzas",
-    description: "Bell peppers, red onion, sweet corn, olives and mushrooms with pesto base.",
-    price: 13.99,
-    location: "University District",
-    images: ["https://images.unsplash.com/photo-1511689660979-10d2b1aada49?auto=format&fit=crop&w=900&q=80"],
-  },
-  {
-    itemName: "Cheesy Garlic Knots",
-    category: "Sides & Appetizers",
-    description: "Golden garlic knots brushed with herb butter and parmesan, marinara dip included.",
-    price: 7.99,
-    location: "Downtown",
-    images: ["https://images.unsplash.com/photo-1573140247632-f8fd74997d5c?auto=format&fit=crop&w=900&q=80"],
-  },
-  {
-    itemName: "Tiramisu Cup",
-    category: "Beverages & Desserts",
-    description: "Classic Italian tiramisu with espresso-soaked ladyfingers and mascarpone.",
-    price: 6.49,
-    location: "Old Town",
-    images: ["https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?auto=format&fit=crop&w=900&q=80"],
-  },
-  {
-    itemName: "BBQ Chicken Smokehouse",
-    category: "Meat Lovers",
-    description: "Smoky BBQ base, grilled chicken, red onion, bacon and coriander.",
-    price: 17.49,
-    location: "Riverside",
-    images: ["https://images.unsplash.com/photo-1565299507177-0a7c5b6b0b1e?auto=format&fit=crop&w=900&q=80"],
-  },
-];
-
-async function main() {
-  const uri = process.env.MONGODB_URI || process.env.MONGO_URI;
-  await mongoose.connect(uri);
-
-  let vendor = await User.findOne({ email: DEMO_VENDOR.email });
-  if (!vendor) {
-    vendor = await User.create(DEMO_VENDOR);
-    console.log("Created demo vendor", vendor._id.toString());
-  } else {
-    Object.assign(vendor, DEMO_VENDOR);
-    await vendor.save();
-    console.log("Updated demo vendor", vendor._id.toString());
-  }
-
-  const names = ITEMS.map((i) => i.itemName);
-  await MenuItem.deleteMany({ vendorId: vendor._id.toString(), itemName: { $in: names } });
-  const created = await MenuItem.insertMany(
-    ITEMS.map((item) => ({ ...item, vendorId: vendor._id.toString(), status: "approved" }))
-  );
-  console.log(`Seeded ${created.length} approved menu items`);
-
-  await mongoose.disconnect();
+import "dotenv/config"; import mongoose from "mongoose";
+import connectDB from "../config/db.js"; import Category from "../models/Category.js"; import Listing from "../models/Listing.js"; import User from "../models/User.js";
+const CATS=[["Electronics","Phones, laptops & gadgets","https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=900&q=80"],["Furniture","Sofas, tables & more","https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=900&q=80"],["Vehicles","Cars & bikes","https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=900&q=80"],["Books","Textbooks & novels","https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=900&q=80"],["Fashion","Clothes & accessories","https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=900&q=80"],["Home Appliances","Fridge, washer & kitchen","https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=80"]];
+const IMG={phone:"https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=900&q=80",laptop:"https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80",sofa:"https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=900&q=80",bike:"https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=900&q=80",book:"https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=900&q=80",fridge:"https://images.unsplash.com/photo-1571175443880-49e1d25b2bc5?auto=format&fit=crop&w=900&q=80",camera:"https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=80",watch:"https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80"};
+async function ensureAccount(email,password,name,updates){
+ let u=await User.findOne({email});
+ if(!u){ try{ const {auth}=await import("../config/auth.js"); const r=await auth.api.signUpEmail({body:{email,password,name}}); u=await User.findById(r.user.id); console.log("Created",email);}catch(e){ console.log("Could not create auth user via BetterAuth (register in UI instead):",e.message); u=await User.create({email,name,...updates}); } }
+ if(u){ Object.assign(u,updates); await u.save(); } return u;
 }
-
-main().catch(async (error) => {
-  console.error("Seed failed:", error.message);
-  await mongoose.disconnect().catch(() => {});
-  process.exit(1);
-});
+async function main(){ await connectDB();
+ const catDocs={}; for(const [name,description,image] of CATS){ catDocs[name]=await Category.findOneAndUpdate({name},{$set:{description,image,isActive:true}},{upsert:true,returnDocument:"after"}); }
+ const admin=await ensureAccount("admin@bechedaw.com","Admin123","Bechedaw Admin",{role:"admin",sellerStatus:"none"});
+ const buyer=await ensureAccount("buyer@bechedaw.com","Buyer123","Demo Buyer",{role:"user",sellerStatus:"none"});
+ const seller=await ensureAccount("seller@bechedaw.com","Seller123","Demo Seller",{role:"seller",sellerStatus:"approved",businessName:"Dhaka Gadgets",businessDescription:"Quality second-hand electronics"});
+ const items=[
+  ["iPhone 12 — 128GB, Battery 89%","Electronics","used",28500,"Dhaka",IMG.phone,true],
+  ["MacBook Pro 2020 — 16GB RAM","Electronics","like-new",62000,"Dhaka",IMG.laptop,false],
+  ["3-Seater Fabric Sofa","Furniture","like-new",18000,"Chattogram",IMG.sofa,true],
+  ["Yamaha FZ Bike — 2021","Vehicles","used",165000,"Sylhet",IMG.bike,false],
+  ["SSC/HSC Textbooks Bundle (20 books)","Books","used",2500,"Khulna",IMG.book,false],
+  ["Double-Door Fridge — Walton","Home Appliances","refurbished",32000,"Dhaka",IMG.fridge,false],
+  ["Canon EOS Camera + Lens","Electronics","like-new",45000,"Rajshahi",IMG.camera,true],
+  ["Smart Watch Series 7","Fashion","new",8500,"Dhaka",IMG.watch,false]];
+ for(const [title,cat,condition,price,location,image,isFeatured] of items){
+  await Listing.findOneAndUpdate({title},{$set:{title,description:`${title}. Well maintained, sold by verified Bechedaw seller in ${location}. Message seller via order flow; condition accurately graded as ${condition}.`,categoryId:String(catDocs[cat]._id),condition,price,location,images:[image],sellerId:String(seller._id),status:"approved",isFeatured,views:Math.floor(Math.random()*40)+5}},{upsert:true,returnDocument:"after"});
+ }
+ console.log("Seed complete. Test accounts: admin@bechedaw.com/Admin123 buyer@bechedaw.com/Buyer123 seller@bechedaw.com/Seller123");
+ await mongoose.disconnect(); process.exit(0);
+}
+main().catch(async e=>{console.error(e); await mongoose.disconnect().catch(()=>{}); process.exit(1);});
