@@ -1,6 +1,6 @@
 import { auth } from "../config/auth.js";
 import User from "../models/User.js";
-import { toPublicUser } from "../utils/subscription.js";
+import { toPublicUser } from "../utils/user.js";
 
 /**
  * JWT verification middleware.
@@ -41,8 +41,8 @@ export async function requireAuth(req, res, next) {
     if (!user) {
       return res.status(401).json({ message: "Unauthorized: user not found" });
     }
-    if (user.isBlocked) {
-      return res.status(403).json({ message: "Your account has been blocked" });
+    if (user.isBanned || user.isBlocked) {
+      return res.status(403).json({ message: "Your account has been banned" });
     }
     req.user = toPublicUser(user);
     req.userId = req.user.id;
@@ -58,7 +58,7 @@ export async function optionalAuth(req, res, next) {
     const userId = await resolveUserId(req);
     if (userId) {
       const user = await User.findById(userId);
-      if (user && !user.isBlocked) {
+      if (user && !user.isBanned && !user.isBlocked) {
         req.user = toPublicUser(user);
         req.userId = req.user.id;
       }
@@ -69,6 +69,11 @@ export async function optionalAuth(req, res, next) {
   return next();
 }
 
+export function requireApprovedSeller(req,res,next){
+ if(!req.user) return res.status(401).json({message:"Unauthorized: please sign in"});
+ if(req.user.role!=="seller"||req.user.sellerStatus!=="approved") return res.status(403).json({message:"Only approved sellers can do this. Your seller application status: "+(req.user.sellerStatus||"none")});
+ return next();
+}
 export function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) {
