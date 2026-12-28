@@ -1,22 +1,15 @@
 import mongoose from "mongoose";
-
-// Better Auth owns the `user` collection; this model only mirrors it for
-// read/ownership queries in business APIs. Auth writes stay in Better Auth.
-const userSchema = new mongoose.Schema(
-  {
-    name: { type: String },
-    email: { type: String },
-    image: { type: String, default: null },
-    role: { type: String, enum: ["customer", "vendor", "admin"], default: "customer" },
-    isBlocked: { type: Boolean, default: false },
-    businessName: { type: String, default: null },
-    subscriptionPlan: { type: String, enum: ["free", "premium"], default: "free" },
-    subscriptionExpiresAt: { type: Date, default: null },
-  },
-  { collection: "user", timestamps: true }
-);
-
-userSchema.index({ email: 1 });
-userSchema.index({ role: 1 });
-
-export default mongoose.models.User || mongoose.model("User", userSchema);
+// Better Auth owns `user` collection; this mirrors it for business APIs.
+const s=new mongoose.Schema({
+ name:{type:String},email:{type:String},image:{type:String,default:null},
+ phone:{type:String,default:null},address:{type:String,default:null},
+ role:{type:String,enum:["user","seller","admin","customer","vendor"],default:"user"},
+ sellerStatus:{type:String,enum:["none","pending","approved","rejected"],default:"none"},
+ businessName:{type:String,default:null},businessDescription:{type:String,default:null},
+ isBanned:{type:Boolean,default:false},isBlocked:{type:Boolean,default:false},
+ wishlist:{type:[String],default:[]},
+ // legacy fields retained so old documents don't break
+ subscriptionPlan:{type:String,default:"free"},subscriptionExpiresAt:{type:Date,default:null},
+},{collection:"user",timestamps:true});
+s.index({email:1}); s.index({role:1,sellerStatus:1});
+export default mongoose.models.User||mongoose.model("User",s);
