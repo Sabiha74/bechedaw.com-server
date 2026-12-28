@@ -1,11 +1,2 @@
-import { Router } from "express";
-import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
-import { adminStats, customerStats, vendorStats } from "../controllers/statsController.js";
-
-const router = Router();
-
-router.get("/customer", requireAuth, requireRole("customer"), customerStats);
-router.get("/vendor", requireAuth, requireRole("vendor"), vendorStats);
-router.get("/admin", requireAuth, requireRole("admin"), adminStats);
-
-export default router;
+import {Router} from "express"; import {requireAuth,requireRole} from "../middleware/authMiddleware.js"; import * as c from "../controllers/statsController.js";
+const r=Router(); r.get("/user",requireAuth,c.userStats); r.get("/seller",requireAuth,requireRole("seller"),c.sellerStats); r.get("/admin",requireAuth,requireRole("admin"),c.adminStats); r.get("/customer",requireAuth,c.userStats); r.get("/vendor",requireAuth,requireRole("seller"),c.sellerStats); export default r;
