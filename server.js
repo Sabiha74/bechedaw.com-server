@@ -7,6 +7,7 @@ import categoryRoutes from "./routes/categoryRoutes.js"; import paymentRoutes fr
 import miscRoutes from "./routes/miscRoutes.js"; import statsRoutes from "./routes/statsRoutes.js";
 import userRoutes from "./routes/userRoutes.js"; import uploadRoutes from "./routes/uploadRoutes.js"; import aiRoutes from "./routes/aiRoutes.js";
 const app=express();
+app.set("trust proxy",1);
 const isAllowed=o=>!o||trustedOrigins.includes(o);
 app.use(cors({origin:(o,cb)=>cb(null,isAllowed(o)),credentials:true}));
 app.all("/api/auth/*splat",toNodeHandler(auth));

@@ -40,11 +40,12 @@ const envOrigins = (process.env.CLIENT_URL || "")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-export const PRODUCTION_FRONTEND_URL = envOrigins[0] || "http://localhost:3000";
+export const PRODUCTION_FRONTEND_URL = "https://bechedaw-com-client.vercel.app";
 
 export const trustedOrigins = [
   ...new Set([
     ...envOrigins,
+    PRODUCTION_FRONTEND_URL,
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ]),
@@ -54,9 +55,31 @@ export const trustedOrigins = [
 // ?error=<code> appended by Better Auth — never a code, token, secret
 // or stack trace. Email/password failures are JSON API responses, not
 // redirects, and are surfaced by the frontend from the response body.
-const authErrorURL = `${PRODUCTION_FRONTEND_URL}/sign-in`;
+const authErrorURL = `${envOrigins[0] || PRODUCTION_FRONTEND_URL}/sign-in`;
 
-const isHttpsBaseUrl = (process.env.BETTER_AUTH_URL || "").startsWith("https://");
+const isRender = Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL);
+const rawAuthBaseUrl = (
+  process.env.BETTER_AUTH_URL ||
+  process.env.RENDER_EXTERNAL_URL ||
+  ""
+)
+  .trim()
+  .replace(/\/$/, "");
+const isLocalAuthUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(
+  rawAuthBaseUrl
+);
+// On Render, ignore a missing or localhost BETTER_AUTH_URL so JWT iss/aud,
+// OAuth callbacks, and cross-site cookie flags always use the live HTTPS URL.
+const authBaseURL =
+  isRender && (!rawAuthBaseUrl || isLocalAuthUrl)
+    ? (
+        process.env.RENDER_EXTERNAL_URL ||
+        "https://bechedaw-com-server.onrender.com"
+      )
+        .trim()
+        .replace(/\/$/, "")
+    : rawAuthBaseUrl || undefined;
+const isHttpsBaseUrl = isRender || (authBaseURL || "").startsWith("https://");
 
 export const auth = betterAuth({
   database: mongodbAdapter(db, {
@@ -99,7 +122,7 @@ export const auth = betterAuth({
 
   secret: process.env.BETTER_AUTH_SECRET,
 
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: authBaseURL,
 
   onAPIError: {
     // Redirect-based (Google OAuth) errors go to the frontend sign-in
