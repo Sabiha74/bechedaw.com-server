@@ -10,7 +10,7 @@ export async function attach(listings){
  return Array.isArray(listings)?list.map(ser):ser(list[0]);
 }
 export function publicFilter(q={},extra={}){
- const f={status:{$in:["approved","active"]},...extra};
+ const f={...extra,status:"approved"};
  if(q.categoryId) f.categoryId=q.categoryId;
  if(q.category) f.categoryId=q.category;
  if(q.condition&&CONDITIONS.includes(q.condition)) f.condition=q.condition;
@@ -25,15 +25,17 @@ export async function listPublic(req,res){
  try{ const page=Math.max(1,parseInt(req.query.page||"1")), limit=Math.min(60,Math.max(1,parseInt(req.query.limit||"12")));
   const f=publicFilter(req.query); const total=await Listing.countDocuments(f);
   const items=await Listing.find(f).sort(sortOpt(req.query.sort)).skip((page-1)*limit).limit(limit).lean();
-  res.json({listings:await attach(items),items:await attach(items),page,totalPages:Math.ceil(total/limit)||1,total,limit}); }catch(e){res.status(500).json({message:"Failed to load listings"});}
+  const attached=await attach(items);
+  res.json({listings:attached,items:attached,page,totalPages:Math.ceil(total/limit)||1,total,limit}); }catch(e){res.status(500).json({message:"Failed to load listings"});}
 }
-export async function featured(req,res){ try{ const items=await Listing.find({status:{$in:["approved","active"]},isFeatured:true}).sort({views:-1,createdAt:-1}).limit(8).lean();
- let out=await attach(items); if(out.length<6){const more=await Listing.find({status:{$in:["approved","active"]},isFeatured:{$ne:true}}).sort({createdAt:-1}).limit(6-out.length).lean(); out=[...out,...await attach(more)];}
+export async function featured(req,res){ try{ const items=await Listing.find({status:"approved",isFeatured:true}).sort({views:-1,createdAt:-1}).limit(8).lean();
+ let out=await attach(items); if(out.length<6){const more=await Listing.find({status:"approved",isFeatured:{$ne:true}}).sort({createdAt:-1}).limit(6-out.length).lean(); out=[...out,...await attach(more)];}
  res.json({listings:out.slice(0,6),items:out.slice(0,6)});}catch(e){res.status(500).json({message:"Failed"});} }
-export async function getOne(req,res){ try{ const item=await Listing.findById(req.params.id); if(!item)return res.status(404).json({message:"Listing not found"});
+export async function getOne(req,res){ try{ if(!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({message:"Listing not found"});
+ const item=await Listing.findById(req.params.id); if(!item)return res.status(404).json({message:"Listing not found"});
  const owner=req.user&&String(item.sellerId)===req.user.id, admin=req.user?.role==="admin";
- if(!["approved","active","sold"].includes(item.status)&&!owner&&!admin) return res.status(404).json({message:"Listing not found"});
- if(["approved","active"].includes(item.status)&&!owner){ item.views=(item.views||0)+1; await item.save(); }
+ if(!["approved","sold"].includes(item.status)&&!owner&&!admin) return res.status(404).json({message:"Listing not found"});
+ if(item.status==="approved"&&!owner){ item.views=(item.views||0)+1; await item.save(); }
  res.json({listing:await attach(item)});}catch(e){res.status(404).json({message:"Listing not found"});} }
 const schema=z.object({title:z.string().trim().min(3).max(160),description:z.string().trim().min(10).max(4000),categoryId:z.string().min(1),condition:z.enum(CONDITIONS).default("used"),price:z.coerce.number().positive().max(100000000),location:z.string().trim().min(2).max(120),images:z.array(z.string().url()).min(1).max(8)});
 export async function createOne(req,res){ try{ const p=schema.safeParse(req.body); if(!p.success)return res.status(400).json({message:"Validation failed",errors:p.error.issues.map(i=>i.message)});
@@ -54,9 +56,16 @@ export async function adminList(req,res){ try{ const page=Math.max(1,parseInt(re
  if(req.query.search)f.$or=[{title:{$regex:esc(req.query.search),$options:"i"}},{description:{$regex:esc(req.query.search),$options:"i"}}];
  const total=await Listing.countDocuments(f); const items=await Listing.find(f).sort(sortOpt(req.query.sort)).skip((page-1)*limit).limit(limit).lean();
  res.json({listings:await attach(items),items:await attach(items),page,totalPages:Math.ceil(total/limit)||1,total,limit});}catch(e){res.status(500).json({message:"Failed"});} }
-export async function adminStatus(req,res){ try{ const {status,isFeatured}=req.body; const item=await Listing.findById(req.params.id); if(!item)return res.status(404).json({message:"Not found"});
- if(status){ if(!["pending","approved","rejected","sold","active"].includes(status))return res.status(400).json({message:"Invalid status"}); item.status=status; }
+export async function adminStatus(req,res){ try{ const {status,isFeatured}=req.body;
+ if(!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({message:"Invalid listing ID"});
+ if(status===undefined&&typeof isFeatured!=="boolean") return res.status(400).json({message:"Provide status or isFeatured to update"});
+ const item=await Listing.findById(req.params.id); if(!item)return res.status(404).json({message:"Listing not found"});
+ const prevStatus=item.status;
+ if(status!==undefined){ if(!["pending","approved","rejected","sold"].includes(status))return res.status(400).json({message:"Invalid status"}); item.status=status; }
  if(typeof isFeatured==="boolean") item.isFeatured=isFeatured; await item.save();
- if(status==="approved") await notify(item.sellerId,"Listing approved",`"${item.title}" is now live.`,"listing","/dashboard/seller/listings");
- if(status==="rejected") await notify(item.sellerId,"Listing rejected",`"${item.title}" was rejected by admin.`,"listing","/dashboard/seller/listings");
- res.json({message:"Listing updated",listing:await attach(item)});}catch(e){res.status(500).json({message:"Failed"});} }
+ if(status&&status!==prevStatus){
+  if(status==="approved") await notify(item.sellerId,"Listing approved",`"${item.title}" is now live.`,"listing","/dashboard/seller/listings");
+  if(status==="rejected") await notify(item.sellerId,"Listing rejected",`"${item.title}" was rejected by admin.`,"listing","/dashboard/seller/listings");
+ }
+ const updated=await attach(item);
+ res.json({message:status&&status!==prevStatus?`Listing ${status}`:"Listing updated",listing:updated});}catch(e){res.status(500).json({message:e.message||"Failed to update listing"});} }

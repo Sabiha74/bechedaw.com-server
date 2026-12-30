@@ -13,6 +13,7 @@ app.use(cors({origin:(o,cb)=>cb(null,isAllowed(o)),credentials:true}));
 app.all("/api/auth/*splat",toNodeHandler(auth));
 app.use(express.json());
 app.use((req,res,next)=>{ if(req.path.startsWith("/api/")&&req.method!=="GET"&&req.method!=="OPTIONS"){ /* basic abuse guard */ } next(); });
+app.use("/api",(req,res,next)=>{ res.set("Cache-Control","no-store"); next(); });
 app.get("/",(req,res)=>res.send("Bechedaw.com Server is Running!"));
 app.get("/api/health",(req,res)=>res.json({status:"ok",service:"Bechedaw.com Server",time:new Date().toISOString()}));
 app.use("/api/listings",listingRoutes); app.use("/api/categories",categoryRoutes); app.use("/api/orders",orderRoutes);

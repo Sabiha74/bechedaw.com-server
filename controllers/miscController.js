@@ -1,4 +1,4 @@
-import {z} from "zod"; import Review from "../models/Review.js"; import Order from "../models/Order.js"; import User from "../models/User.js";
+import {z} from "zod"; import mongoose from "mongoose"; import Review from "../models/Review.js"; import Order from "../models/Order.js"; import User from "../models/User.js";
 import SellerApplication from "../models/SellerApplication.js"; import Notification from "../models/Notification.js"; import Listing from "../models/Listing.js";
 import {notify,toPublicUser} from "../utils/user.js"; import {attach} from "./listingController.js";
 // Reviews
@@ -24,13 +24,16 @@ export async function listApplications(req,res){ const f={}; if(req.query.status
  const users=await User.find({_id:{$in:apps.map(a=>a.userId)}}).lean(); const um=new Map(users.map(u=>[String(u._id),toPublicUser(u)]));
  res.json({applications:apps.map(a=>({...a,id:String(a._id),user:um.get(String(a.userId))||null}))}); }
 export async function reviewApplication(req,res){ try{ const {status}=req.body; if(!["approved","rejected"].includes(status))return res.status(400).json({message:"Invalid status"});
- const a=await SellerApplication.findById(req.params.id); if(!a)return res.status(404).json({message:"Not found"}); a.status=status; a.reviewedBy=req.user.id; a.reviewedAt=new Date(); await a.save();
- if(status==="approved") await User.findByIdAndUpdate(a.userId,{role:"seller",sellerStatus:"approved",businessName:a.businessName,businessDescription:a.businessDescription});
- else await User.findByIdAndUpdate(a.userId,{sellerStatus:"rejected"});
- await notify(a.userId,status==="approved"?"Seller application approved":"Seller application rejected",status==="approved"?"You can now create listings.":"Your application was rejected. You remain a buyer.","seller","/dashboard/user/become-seller");
- res.json({message:`Application ${status}`,application:a});}catch(e){res.status(500).json({message:"Failed"});} }
+ if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:"Invalid application ID"});
+ const a=await SellerApplication.findById(req.params.id); if(!a)return res.status(404).json({message:"Application not found"});
+ const prevStatus=a.status; a.status=status; a.reviewedBy=req.user.id; a.reviewedAt=new Date(); await a.save();
+ let updatedUser=null;
+ if(status==="approved") updatedUser=await User.findByIdAndUpdate(a.userId,{role:"seller",sellerStatus:"approved",businessName:a.businessName,businessDescription:a.businessDescription},{returnDocument:"after"});
+ else updatedUser=await User.findByIdAndUpdate(a.userId,{sellerStatus:"rejected"},{returnDocument:"after"});
+ if(status!==prevStatus) await notify(a.userId,status==="approved"?"Seller application approved":"Seller application rejected",status==="approved"?"You can now create listings.":"Your application was rejected. You remain a buyer.","seller","/dashboard/user/become-seller");
+ res.json({message:`Application ${status}`,application:{...a.toObject(),id:String(a._id),user:updatedUser?toPublicUser(updatedUser):null},user:updatedUser?toPublicUser(updatedUser):null});}catch(e){res.status(500).json({message:e.message||"Failed to review application"});} }
 // Wishlist
-export async function getWishlist(req,res){ const u=await User.findById(req.user.id).lean(); const ids=u?.wishlist||[]; const listings=ids.length?await Listing.find({_id:{$in:ids}}).lean():[]; res.json({wishlist:await attach(listings),listings:await attach(listings),ids}); }
+export async function getWishlist(req,res){ const u=await User.findById(req.user.id).lean(); const ids=u?.wishlist||[]; const listings=ids.length?await Listing.find({_id:{$in:ids},status:{$in:["approved","sold"]}}).lean():[]; const attached=await attach(listings); res.json({wishlist:attached,listings:attached,ids}); }
 export async function toggleWishlist(req,res){ const id=req.body.listingId||req.params.id; const u=await User.findById(req.user.id); if(!u)return res.status(404).json({message:"User not found"});
  const has=(u.wishlist||[]).includes(String(id)); u.wishlist=has?u.wishlist.filter(x=>x!==String(id)):[...(u.wishlist||[]),String(id)]; await u.save(); res.json({message:has?"Removed from wishlist":"Added to wishlist",wishlist:u.wishlist}); }
 export async function removeWishlist(req,res){ const u=await User.findById(req.user.id); u.wishlist=(u.wishlist||[]).filter(x=>x!==String(req.params.id)); await u.save(); res.json({message:"Removed",wishlist:u.wishlist}); }

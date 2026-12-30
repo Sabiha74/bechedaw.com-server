@@ -12,10 +12,10 @@ function parseIntent(msg){
 export async function chat(req,res){
  try{ const message=String(req.body.message||"").trim(); if(!message)return res.status(400).json({message:"Message is required"});
   const {maxPrice,condition,location,keywords}=parseIntent(message);
-  const f={status:{$in:["approved","active"]}}; if(condition)f.condition=condition; if(location)f.location={$regex:esc(location),$options:"i"}; if(maxPrice)f.price={$lte:maxPrice};
+  const f={status:"approved"}; if(condition)f.condition=condition; if(location)f.location={$regex:esc(location),$options:"i"}; if(maxPrice)f.price={$lte:maxPrice};
   if(keywords.length) f.$or=keywords.flatMap(k=>[{title:{$regex:esc(k),$options:"i"}},{description:{$regex:esc(k),$options:"i"}}]);
   let listings=await Listing.find(f).sort({views:-1,createdAt:-1}).limit(6).lean();
-  if(!listings.length&&keywords.length){ const f2={status:{$in:["approved","active"]}}; if(maxPrice)f2.price={$lte:maxPrice}; listings=await Listing.find(f2).sort({createdAt:-1}).limit(6).lean(); }
+  if(!listings.length&&keywords.length){ const f2={status:"approved"}; if(maxPrice)f2.price={$lte:maxPrice}; listings=await Listing.find(f2).sort({createdAt:-1}).limit(6).lean(); }
   const attached=await attach(listings);
   const cats=await Category.find({isActive:{$ne:false}}).select("name").lean();
   const safe=attached.map(l=>({id:l.id,title:l.title,price:l.price,condition:l.condition,location:l.location,category:l.category?.name||null,url:`/listings/${l.id}`}));

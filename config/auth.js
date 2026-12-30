@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
+import SellerApplication from "../models/SellerApplication.js";
 
 export const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
 
@@ -113,6 +114,24 @@ export const auth = betterAuth({
           return { data: { ...user, role: requested, sellerStatus: requested === "seller" ? "pending" : "none",
             isBanned: false, isBlocked: false, wishlist: [],
             businessName: requested === "seller" ? user.businessName || null : (user.businessName || null) } };
+        },
+        after: async (user) => {
+          if (user?.role === "seller" && user?.sellerStatus === "pending") {
+            try {
+              const existing = await SellerApplication.findOne({ userId: String(user.id), status: "pending" });
+              if (!existing) {
+                await SellerApplication.create({
+                  userId: String(user.id),
+                  businessName: user.businessName || user.name || "Seller",
+                  businessDescription: user.businessDescription || "",
+                  nidOrDocument: "",
+                  status: "pending",
+                });
+              }
+            } catch (err) {
+              console.error("Failed to create initial SellerApplication:", err.message);
+            }
+          }
         },
       },
     },

@@ -8,7 +8,7 @@ const schema=z.object({listingId:z.string().min(1),shippingAddress:z.string().tr
 export async function createCheckout(req,res){
  try{ const p=schema.safeParse(req.body); if(!p.success)return res.status(400).json({message:"Validation failed",errors:p.error.issues.map(i=>i.message)});
   const listing=await Listing.findById(p.data.listingId).catch(()=>null);
-  if(!listing||!["approved","active"].includes(listing.status))return res.status(404).json({message:"Listing is not available for purchase"});
+  if(!listing||listing.status!=="approved")return res.status(404).json({message:"Listing is not available for purchase"});
   if(String(listing.sellerId)===req.user.id)return res.status(400).json({message:"You cannot buy your own listing"});
   const buyer=await User.findById(req.user.id); if(!buyer)return res.status(401).json({message:"Buyer not found"});
   // Reuse an existing unpaid pending order for same buyer+listing if present (retry safety)
@@ -43,7 +43,7 @@ async function verifySession(req,res,sessionId){
  // Idempotent conditional updates (safe to retry / double-click / refresh)
  const payment=await Payment.findOneAndUpdate({orderId:String(order._id),status:{$ne:"paid"}},{$set:{status:"paid",transactionId:session.payment_intent||session.id,stripeSessionId:session.id,gatewayResponse:{payment_status:session.payment_status,amount_total:session.amount_total,currency:session.currency}}},{returnDocument:"after"});
  const updatedOrder=await Order.findOneAndUpdate({_id:order._id,paymentStatus:{$ne:"paid"}},{$set:{paymentStatus:"paid",status:"confirmed",stripeSessionId:session.id}},{returnDocument:"after"});
- if(updatedOrder){ await Listing.findOneAndUpdate({_id:order.listingId,status:{$in:["approved","active"]}},{status:"sold"});
+ if(updatedOrder){ await Listing.findOneAndUpdate({_id:order.listingId,status:"approved"},{status:"sold"});
    await notify(order.sellerId,"New order received","A payment was completed for your listing.","order","/dashboard/seller/sales");
    await notify(order.buyerId,"Payment successful","Your payment was verified. The seller will ship soon.","payment","/dashboard/user/orders"); }
  const finalOrder=updatedOrder||order;

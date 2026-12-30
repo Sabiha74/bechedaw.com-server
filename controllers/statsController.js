@@ -16,7 +16,7 @@ export async function sellerStats(req,res){ try{
   Order.aggregate([{$match:{sellerId:req.user.id,paymentStatus:"paid"}},{$group:{_id:null,revenue:{$sum:"$amount"},count:{$sum:1}}}]),
   monthly(Order,{sellerId:req.user.id,paymentStatus:"paid"}), Order.find({sellerId:req.user.id}).sort({createdAt:-1}).limit(5).lean()]);
  const counts={}; byStatus.forEach(x=>counts[x._id]=x.count);
- res.json({totalListings:byStatus.reduce((s,x)=>s+x.count,0),activeListings:(counts.approved||0)+(counts.active||0),pendingListings:counts.pending||0,soldListings:counts.sold||0,rejectedListings:counts.rejected||0,
+ res.json({totalListings:byStatus.reduce((s,x)=>s+x.count,0),activeListings:counts.approved||0,pendingListings:counts.pending||0,soldListings:counts.sold||0,rejectedListings:counts.rejected||0,
   totalOrders:await Order.countDocuments({sellerId:req.user.id}),totalSales:sales[0]?.count||0,revenue:sales[0]?.revenue||0,pendingShipments:await Order.countDocuments({sellerId:req.user.id,status:"confirmed"}),monthlySales,recentOrders:await attachOrders(recent),byStatus});
 }catch(e){res.status(500).json({message:"Failed"});} }
 export async function adminStats(req,res){ try{
@@ -25,7 +25,7 @@ export async function adminStats(req,res){ try{
   Listing.aggregate([{$group:{_id:"$status",count:{$sum:1}}}]),
   Order.aggregate([{$match:{paymentStatus:"paid"}},{$group:{_id:null,revenue:{$sum:"$amount"},count:{$sum:1}}}]),
   monthly(Order,{}), monthly(Listing,{}),
-  Listing.aggregate([{$match:{status:{$in:["approved","active"]}}},{$group:{_id:"$categoryId",count:{$sum:1}}},{$sort:{count:-1}},{$limit:6},{$lookup:{from:"categories",localField:"_id",foreignField:"_id",as:"category"}},{$project:{count:1,category:{$arrayElemAt:["$category",0]}}}]),
+  Listing.aggregate([{$match:{status:"approved"}},{$group:{_id:"$categoryId",count:{$sum:1}}},{$sort:{count:-1}},{$limit:6},{$lookup:{from:"categories",localField:"_id",foreignField:"_id",as:"category"}},{$project:{count:1,category:{$arrayElemAt:["$category",0]}}}]),
   User.aggregate([{$match:{role:"seller"}},{$group:{_id:{$dateToString:{format:"%Y-%m",date:"$createdAt"}},count:{$sum:1}}},{$sort:{_id:1}}])]);
  const lb={}; listByStatus.forEach(x=>lb[x._id]=x.count);
  res.json({totalUsers:userByRole.reduce((s,x)=>s+x.count,0),usersByRole:Object.fromEntries(userByRole.map(x=>[x._id,x.count])),
